@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 
 const base = process.env.COFFEE_BASE || '/'
+const release = process.env.GITHUB_SHA || 'local'
 const manifest = JSON.stringify({
   ...JSON.parse(readFileSync(new URL('./manifest.template.json', import.meta.url), 'utf8')),
   id: base,
@@ -10,6 +11,7 @@ const manifest = JSON.stringify({
 
 export default defineConfig({
   base,
+  define: { 'import.meta.env.COFFEE_RELEASE': JSON.stringify(release) },
   plugins: [{
     name: 'coffee-dev-manifest',
     configureServer(server) {

@@ -2,14 +2,15 @@ import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
 test.beforeEach(async ({ request }) => {
-  await request.post('http://localhost:4179/test-build')
+  if (!process.env.COFFEE_LIVE_URL) await request.post('http://localhost:4179/test-build')
 })
 
-test('bags, shots, collections and portable backup', async ({ page, browser }) => {
+test('bags, shots, collections and portable backup', async ({ page, browser, baseURL }) => {
+  const origin = new URL(baseURL!).origin
   const errors: string[] = []
   const external: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  page.on('request', request => { if (!request.url().startsWith('http://localhost:4179/')) external.push(request.url()) })
+  page.on('request', request => { if (new URL(request.url()).origin !== origin) external.push(request.url()) })
   await page.goto('./')
   await expect(page.getByRole('heading', { name: 'Coffee bags' })).toBeVisible()
   await page.getByRole('link', { name: 'Add bean' }).click()
@@ -89,7 +90,7 @@ test('bags, shots, collections and portable backup', async ({ page, browser }) =
   const destination = await browser.newContext({ viewport: { width: 1280, height: 800 } })
   try {
     const desktop = await destination.newPage()
-    await desktop.goto('http://localhost:4179/coffee-journal/#/backup')
+    await desktop.goto(new URL('#/backup', baseURL).href)
     const file = desktop.getByLabel('Choose backup to restore')
     await file.setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: bytes })
     await expect(desktop.getByText('1 profiles, 1 bags, 1 shots and 1 collection entries', { exact: false })).toBeVisible()
@@ -106,6 +107,7 @@ test('bags, shots, collections and portable backup', async ({ page, browser }) =
 })
 
 test('offline launch and new service worker retain a shot', async ({ page, context, request }, info) => {
+  test.skip(Boolean(process.env.COFFEE_LIVE_URL), 'The build switch is local to this suite.')
   const manifest = await request.get('./manifest.webmanifest')
   expect(await manifest.json()).toMatchObject({ id: '/coffee-journal/', scope: './', start_url: './#/bags' })
   await page.goto('./')

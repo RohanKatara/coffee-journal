@@ -214,7 +214,7 @@ function App() {
       {[['bags', 'Bags'], ['log', 'Log shot'], ['journal', 'Journal'], ['collections', 'Collections'], ['backup', 'Backup']].map(([path, label]) =>
         <a key={path} href={'#/' + path} aria-current={screen === path ? 'page' : undefined}>{label}</a>)}
     </nav></div></header>
-    <main className="frame" data-build={import.meta.env.COFFEE_TEST || "release"} key={route.join('/')}>
+    <main className="frame" data-build={import.meta.env.COFFEE_TEST || import.meta.env.COFFEE_RELEASE} key={route.join('/')}>
       <h1 ref={heading} tabIndex={-1}>{title}</h1>
       {update && <div className="banner"><span>An app update is ready.</span><button onClick={() => update.postMessage('ACTIVATE')}>Apply update</button></div>}
       {error && <p role="alert" className="error">{error}</p>}

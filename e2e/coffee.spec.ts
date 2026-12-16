@@ -47,6 +47,7 @@ test('bags, shots, collections and portable backup', async ({ page, browser }) =
   await page.getByRole('link', { name: 'Edit shot' }).click()
   await page.getByLabel('Dose (g)').fill('20')
   await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByText(/20 g.*36 g/)).toBeVisible()
   await page.getByRole('link', { name: 'Bags', exact: true }).click()
   await expect(page.getByText('230 g left')).toBeVisible()
   await page.getByRole('link', { name: 'Journal', exact: true }).click()
@@ -105,10 +106,13 @@ test('bags, shots, collections and portable backup', async ({ page, browser }) =
 })
 
 test('offline launch and new service worker retain a shot', async ({ page, context, request }, info) => {
+  const manifest = await request.get('./manifest.webmanifest')
+  expect(await manifest.json()).toMatchObject({ id: '/coffee-journal/', scope: './', start_url: './#/bags' })
   await page.goto('./')
   await page.getByRole('button', { name: 'Add fictional example' }).click()
   await expect(page.getByText('250 g left')).toBeVisible()
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+  await expect(page.getByRole('button', { name: 'Apply update' })).toHaveCount(0)
   const original = await page.locator('script[type=module]').getAttribute('src')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth))
   await page.screenshot({ path: info.outputPath('inventory.png'), fullPage: true })

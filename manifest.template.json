@@ -1,7 +1,6 @@
 {
   "name": "Coffee Journal",
   "short_name": "Coffee Journal",
-  "id": "./",
   "start_url": "./#/bags",
   "scope": "./",
   "display": "standalone",

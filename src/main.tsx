@@ -69,6 +69,7 @@ function App() {
   async function commit(change: Change, message: string, destination?: string) {
     if (busy.current) return false
     busy.current = true
+    const origin = location.hash
     setError('')
     setStatus('')
     try {
@@ -76,7 +77,7 @@ function App() {
       setData(saved)
       channel.current?.postMessage('changed')
       setStatus(message)
-      if (destination) go(destination)
+      if (destination && location.hash === origin) go(destination)
       return true
     } catch (err) {
       const message = err instanceof Error && 'issues' in err

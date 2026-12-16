@@ -18,4 +18,4 @@ Recommend exporting a backup before changing data format. This release uses Inde
 
 ## Device evidence
 
-The Playwright projects exercise Chromium at desktop dimensions, Chromium with Pixel emulation, and WebKit with iPhone emulation. Physical iPhone Home Screen, Android installation and desktop installed-app verification require their respective platform UI.
+The Playwright projects exercise Chromium at desktop dimensions, Chromium with Pixel emulation, and WebKit with iPhone emulation. In Windows Chrome, a fresh test profile installed the PWA at the project subpath, launched it in standalone mode, logged a shot offline and reopened offline with 232 g remaining. Physical iPhone Home Screen and Android installation still require those devices.

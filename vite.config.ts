@@ -2,27 +2,42 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 
+const base = process.env.COFFEE_BASE || '/'
+const manifest = JSON.stringify({
+  ...JSON.parse(readFileSync(new URL('./manifest.template.json', import.meta.url), 'utf8')),
+  id: base,
+})
+
 export default defineConfig({
-  base: process.env.COFFEE_BASE || '/',
+  base,
   plugins: [{
+    name: 'coffee-dev-manifest',
+    configureServer(server) {
+      server.middlewares.use(base + 'manifest.webmanifest', (_, response) => {
+        response.setHeader('Content-Type', 'application/manifest+json')
+        response.end(manifest)
+      })
+    },
+  }, {
     name: 'coffee-offline-shell',
     apply: 'build',
     generateBundle(_, bundle) {
       const files = Object.keys(bundle).sort()
-      const icons = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest']
+      const icons = ['icon-192.png', 'icon-512.png']
       const hash = createHash('sha256')
       for (const file of files) {
         const output = bundle[file]
         hash.update(file).update(output.type === 'asset' ? output.source : output.code)
       }
       for (const icon of icons) hash.update(readFileSync(new URL('./public/' + icon, import.meta.url)))
-      hash.update(process.env.COFFEE_BUILD || '')
+      hash.update(manifest).update(process.env.COFFEE_BUILD || '')
+      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: manifest })
       const revision = hash.digest('hex').slice(0, 16)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: `
 const prefix = 'coffee-journal:' + self.registration.scope + ':';
 const cacheName = prefix + '${revision}';
 const shell = new URL('index.html', self.registration.scope).href;
-const assets = ${JSON.stringify([...files.filter(file => file !== 'index.html'), ...icons])}
+const assets = ${JSON.stringify([...files.filter(file => file !== 'index.html'), ...icons, 'manifest.webmanifest'])}
   .map(file => new URL(file, self.registration.scope).href);
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll([shell, ...assets])));

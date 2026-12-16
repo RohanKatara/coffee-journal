@@ -13,8 +13,9 @@ export async function installWorker() {
     const base = import.meta.env.BASE_URL
     const registration = await workers.register(base + 'sw.js', { scope: base, updateViaCache: 'none' })
     const announce = () => {
-      if (registration.waiting && workers.controller) {
-        dispatchEvent(new CustomEvent('coffee-update', { detail: registration.waiting }))
+      const waiting = registration.waiting
+      if (waiting?.state === 'installed' && workers.controller && waiting !== workers.controller) {
+        dispatchEvent(new CustomEvent('coffee-update', { detail: waiting }))
       }
     }
     announce()

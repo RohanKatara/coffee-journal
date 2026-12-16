@@ -6,6 +6,8 @@ Track coffee bags and espresso shots from your phone or PC. Save a bean's recipe
 
 ![Coffee Journal inventory with a fictional coffee bag](docs/inventory-desktop.png)
 
+[See the phone layout](docs/inventory-phone.png)
+
 ## Get started
 
 1. Add a bean profile and receive a bag, or choose **Add fictional example**.

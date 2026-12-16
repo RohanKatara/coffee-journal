@@ -1,0 +1,46 @@
+import { createHash } from 'node:crypto'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  base: process.env.COFFEE_BASE || '/',
+  plugins: [{
+    name: 'coffee-offline-shell',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const files = Object.keys(bundle).sort()
+      const icons = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest']
+      const hash = createHash('sha256')
+      for (const file of files) {
+        const output = bundle[file]
+        hash.update(file).update(output.type === 'asset' ? output.source : output.code)
+      }
+      hash.update(process.env.COFFEE_BUILD || '')
+      const revision = hash.digest('hex').slice(0, 16)
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: `
+const prefix = 'puck-ledger:' + self.registration.scope + ':';
+const cacheName = prefix + '${revision}';
+const shell = new URL('index.html', self.registration.scope).href;
+const assets = ${JSON.stringify([...files.filter(file => file !== 'index.html'), ...icons])}
+  .map(file => new URL(file, self.registration.scope).href);
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll([shell, ...assets])));
+});
+self.addEventListener('message', event => {
+  if (event.data === 'ACTIVATE') event.waitUntil(self.skipWaiting());
+});
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys
+    .filter(key => key.startsWith(prefix) && key !== cacheName).map(key => caches.delete(key))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  const key = request.mode === 'navigate' ? shell : request.url;
+  if (request.mode !== 'navigate' && !assets.includes(key)) return;
+  event.respondWith(caches.open(cacheName).then(async cache => await cache.match(key) || fetch(request)));
+});
+` })
+    },
+  }],
+})

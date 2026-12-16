@@ -5,7 +5,7 @@ import { coffee, collection, deleteShot, empty, freshness, journal, journalShot,
 import { Form, Measurements, Notes, NumberField, Text, measurements, num, opt, str } from './forms'
 import { instant, today } from './dates'
 import { purchaseLink } from './purchase'
-import { installWorker } from './pwa'
+import { applyUpdate, installWorker } from './pwa'
 import './style.css'
 
 const store = journalStore(empty)
@@ -216,7 +216,7 @@ function App() {
     </nav></div></header>
     <main className="frame" data-build={import.meta.env.COFFEE_TEST || import.meta.env.COFFEE_RELEASE} key={route.join('/')}>
       <h1 ref={heading} tabIndex={-1}>{title}</h1>
-      {update && <div className="banner"><span>An app update is ready.</span><button onClick={() => update.postMessage('ACTIVATE')}>Apply update</button></div>}
+      {update && <div className="banner"><span>An app update is ready.</span><button onClick={() => applyUpdate(update)}>Apply update</button></div>}
       {error && <p role="alert" className="error">{error}</p>}
       {status && <p role="status">{status}</p>}
       {!data && !error && <p role="status">Opening journal…</p>}

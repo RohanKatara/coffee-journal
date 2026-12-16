@@ -42,7 +42,18 @@ const shell = new URL('index.html', self.registration.scope).href;
 const assets = ${JSON.stringify([...files.filter(file => file !== 'index.html'), ...icons, 'manifest.webmanifest'])}
   .map(file => new URL(file, self.registration.scope).href);
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll([shell, ...assets])));
+  event.waitUntil((async () => {
+    const response = await fetch(shell, { cache: 'reload' });
+    const html = await response.clone().text();
+    const assetPath = new URL('assets/', self.registration.scope).pathname;
+    const entries = assets.map(url => new URL(url).pathname).filter(path => path.startsWith(assetPath));
+    if (!response.ok || !entries.every(path => html.includes(path))) {
+      throw new Error('The app shell does not match this release.');
+    }
+    const cache = await caches.open(cacheName);
+    await cache.addAll(assets.map(url => new Request(url, { cache: 'reload' })));
+    await cache.put(shell, response);
+  })());
 });
 self.addEventListener('message', event => {
   if (event.data === 'ACTIVATE') event.waitUntil(self.skipWaiting());

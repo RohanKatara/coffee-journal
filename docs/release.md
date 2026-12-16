@@ -14,7 +14,7 @@
 
 ## Rollback
 
-Recommend exporting a backup before changing data format. This release uses IndexedDB database version 1 and backup format 1. Rebuilding and deploying an earlier compatible commit restores its application shell without replacing the journal. Keep the Pages hostname and subpath stable. The service worker caches only the app shell and refreshes it when the user applies an update. No migration or production database credentials are needed.
+Recommend exporting a backup before changing data format. This release uses IndexedDB database version 1 and backup format 1. Rebuilding and deploying an earlier compatible commit restores its application shell without replacing the journal. Keep the Pages hostname and subpath stable. The service worker fetches a fresh shell when it installs. It checks that the shell points to the new release assets before caching it, so a delayed CDN response cannot replace the working shell with a mismatched build. Applying an update activates the new cache and removes earlier app caches. No migration or production database credentials are needed.
 
 ## Device evidence
 

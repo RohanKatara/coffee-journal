@@ -1,13 +1,25 @@
+let reloadRequested = false
+
+function reloadOnce() {
+  if (!reloadRequested) {
+    reloadRequested = true
+    location.reload()
+  }
+}
+
+export function applyUpdate(worker: ServiceWorker) {
+  worker.addEventListener('statechange', () => {
+    if (worker.state === 'activated') reloadOnce()
+  })
+  worker.postMessage('ACTIVATE')
+}
+
 export async function installWorker() {
   if (import.meta.env.DEV || !('serviceWorker' in navigator)) return
   const workers = navigator.serviceWorker
   const alreadyControlled = Boolean(workers.controller)
-  let reloaded = false
   workers.addEventListener('controllerchange', () => {
-    if (alreadyControlled && !reloaded) {
-      reloaded = true
-      location.reload()
-    }
+    if (alreadyControlled) reloadOnce()
   })
   try {
     const base = import.meta.env.BASE_URL

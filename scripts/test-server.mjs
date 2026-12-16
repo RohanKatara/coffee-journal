@@ -20,7 +20,7 @@ createServer(async (request, response) => {
   }
   try {
     const body = await readFile(new URL('../' + (updated ? 'dist-update/' : 'dist/') + file, import.meta.url))
-    response.writeHead(200, { 'Content-Type': types[extname(file)], 'Cache-Control': 'no-store' }).end(body)
+    response.writeHead(200, { 'Content-Type': types[extname(file)], 'Cache-Control': file === 'sw.js' ? 'no-store' : 'public, max-age=600' }).end(body)
   } catch {
     response.writeHead(404).end()
   }

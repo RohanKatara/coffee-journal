@@ -1,0 +1,21 @@
+# Release verification
+
+## Coffee workflow coverage
+
+| Area | Coffee Journal |
+| --- | --- |
+| Bean details and recipes | Bean profile, roast level, recipe, notes, ratings, product link, zero point and post-peak grind |
+| Inventory and restocks | Each receipt creates a physical bag with its own dates, original weight, price, correction and archive state |
+| Freshness | Configurable resting and peak dates, a before-peak gap, default window for missing fields and a snapshot on new shots |
+| Journal | Bag-linked shot, ratio, measurements, rating, notes and profile-level best shot |
+| Collections | Regulars linked to profiles and wishlist entries that can become received beans |
+| Account, order and food integrations | Local IndexedDB, manual receiving and stock derived from shots |
+| Currency and transfers | Local display currency and complete versioned JSON export/restore |
+
+## Rollback
+
+Recommend exporting a backup before changing data format. This release uses IndexedDB database version 1 and backup format 1. Rebuilding and deploying an earlier compatible commit restores its application shell without replacing the journal. Keep the Pages hostname and subpath stable. The service worker caches only the app shell and refreshes it when the user applies an update. No migration or production database credentials are needed.
+
+## Device evidence
+
+The Playwright projects exercise Chromium at desktop dimensions, Chromium with Pixel emulation, and WebKit with iPhone emulation. Physical iPhone Home Screen, Android installation and desktop installed-app verification require their respective platform UI.

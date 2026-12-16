@@ -33,7 +33,7 @@ export const collection = z.object({
   id, kind: z.enum(['Regular', 'Wishlist']), profile: id.nullish(), name, brand: z.string().trim().max(120).default(''), url, notes: note,
 })
 export const journal = z.object({
-  format: z.literal('puck-ledger'), version: z.literal(1),
+  format: z.literal('coffee-journal'), version: z.literal(1),
   profiles: z.array(coffee).max(5000), bags: z.array(physicalBag).max(20000),
   shots: z.array(journalShot).max(50000), collections: z.array(collection).max(5000),
   retiredShots: z.array(id).max(50000).default([]),
@@ -72,7 +72,7 @@ export type Shot = z.infer<typeof journalShot>
 export type Entry = z.infer<typeof collection>
 
 export const empty = (): Journal => ({
-  format: 'puck-ledger', version: 1, profiles: [], bags: [], shots: [], collections: [], retiredShots: [], currency: 'USD',
+  format: 'coffee-journal', version: 1, profiles: [], bags: [], shots: [], collections: [], retiredShots: [], currency: 'USD',
 })
 const hundredths = (grams: number) => Math.round(grams * 100)
 

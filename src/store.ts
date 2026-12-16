@@ -1,6 +1,6 @@
 import { createStore, get, update } from 'idb-keyval'
 
-const store = createStore('puck-ledger', 'journal')
+const store = createStore('coffee-journal', 'journal')
 export function journalStore<T>(empty: () => T) {
   return {
     async read() {

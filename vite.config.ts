@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
@@ -14,10 +15,11 @@ export default defineConfig({
         const output = bundle[file]
         hash.update(file).update(output.type === 'asset' ? output.source : output.code)
       }
+      for (const icon of icons) hash.update(readFileSync(new URL('./public/' + icon, import.meta.url)))
       hash.update(process.env.COFFEE_BUILD || '')
       const revision = hash.digest('hex').slice(0, 16)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: `
-const prefix = 'puck-ledger:' + self.registration.scope + ':';
+const prefix = 'coffee-journal:' + self.registration.scope + ':';
 const cacheName = prefix + '${revision}';
 const shell = new URL('index.html', self.registration.scope).href;
 const assets = ${JSON.stringify([...files.filter(file => file !== 'index.html'), ...icons])}

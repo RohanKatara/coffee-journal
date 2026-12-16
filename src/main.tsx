@@ -53,7 +53,7 @@ function App() {
     }
     refresh()
     if (typeof BroadcastChannel !== 'undefined') {
-      channel.current = new BroadcastChannel('puck-ledger')
+      channel.current = new BroadcastChannel('coffee-journal')
       channel.current.onmessage = refresh
     }
     addEventListener('focus', refresh)
@@ -157,7 +157,7 @@ function App() {
 
   function bagLabel(row: Bag) {
     const name = data?.profiles.find(bean => bean.id === row.profile)?.name ?? 'Bean'
-    return name + ' Â· ' + (row.roasted ? 'roasted ' + row.roasted : 'received ' + row.date) + ' Â· ' + row.id.slice(-6)
+    return name + ' · ' + (row.roasted ? 'roasted ' + row.roasted : 'received ' + row.date) + ' · ' + row.id.slice(-6)
   }
 
   function download() {
@@ -166,7 +166,7 @@ function App() {
     const url = URL.createObjectURL(file)
     const link = document.createElement('a')
     link.href = url
-    link.download = 'puck-ledger-' + today() + '.json'
+    link.download = 'coffee-journal-' + today() + '.json'
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 30000)
   }
@@ -183,13 +183,14 @@ function App() {
   const grind = target && targetProfile && freshness(targetProfile, target).phase === 'Fading'
     ? targetProfile.fadingGrind ?? lastRecipe?.grind : lastRecipe?.grind
   const profileWindow = profile?.window ?? [4, 5, 20]
+  const best = data?.shots.find(shot => shot.id === profile?.best)
   const showBag = (row: Bag, bean: Profile) => {
     if (!data) return null
     const fresh = freshness(bean, row)
     return <article key={row.id}>
       <div className="row"><strong>{bagLabel(row)}</strong><strong className="grams">{remaining(data, row)} g left</strong></div>
-      <p>{row.archived ? 'Archived Â· ' : ''}{fresh.phase ? 'Day ' + fresh.age + ' Â· ' + fresh.phase : 'Roast date unknown'}
-        {row.price != null && ' Â· ' + money(data, row.price) + ' Â· ' + money(data, row.price * bean.recipe.dose / row.received) + '/dose'}</p>
+      <p>{row.archived ? 'Archived · ' : ''}{fresh.phase ? 'Day ' + fresh.age + ' · ' + fresh.phase : 'Roast date unknown'}
+        {row.price != null && ' · ' + money(data, row.price) + ' · ' + money(data, row.price * bean.recipe.dose / row.received) + '/dose'}</p>
       <div className="actions">
         {!row.archived && remaining(data, row) > 0 && <a href="#/log" onClick={() => setChosenBag(row.id)}>Log shot</a>}
         <a href={'#/bag/' + row.id}>Edit bag</a>
@@ -208,16 +209,16 @@ function App() {
   }
 
   return <>
-    <header><div className="frame"><a className="brand" href="#/bags">Puck Ledger</a><nav aria-label="Main">
+    <header><div className="frame"><a className="brand" href="#/bags">Coffee Journal</a><nav aria-label="Main">
       {[['bags', 'Bags'], ['log', 'Log shot'], ['journal', 'Journal'], ['collections', 'Collections'], ['backup', 'Backup']].map(([path, label]) =>
         <a key={path} href={'#/' + path} aria-current={screen === path ? 'page' : undefined}>{label}</a>)}
     </nav></div></header>
-    <main className="frame" key={route.join('/')}>
+    <main className="frame" data-build={import.meta.env.COFFEE_TEST || "release"} key={route.join('/')}>
       <h1 ref={heading} tabIndex={-1}>{title}</h1>
       {update && <div className="banner"><span>An app update is ready.</span><button onClick={() => update.postMessage('ACTIVATE')}>Apply update</button></div>}
       {error && <p role="alert" className="error">{error}</p>}
       {status && <p role="status">{status}</p>}
-      {!data && !error && <p role="status">Opening journalâ€¦</p>}
+      {!data && !error && <p role="status">Opening journal…</p>}
       {data && screen === 'bags' && <>
         <div className="actions"><a className="primary" href="#/bean/new/edit">Add bean</a>
           <label className="inline"><input type="checkbox" checked={archived} onChange={event => setArchived(event.target.checked)} /> Show archived bags</label></div>
@@ -249,10 +250,11 @@ function App() {
         <Text label="HTTPS product link" name="url" type="url" value={profile?.url} max={2048} /><Notes value={profile?.notes} />
       </Form>}
       {data && screen === 'bean' && profile && !action && <>
-        <section><h2>Recipe</h2><p>{profile.recipe.dose} g in Â· {profile.recipe.yield} g out{profile.recipe.seconds != null && ' Â· ' + profile.recipe.seconds + ' s'}</p>
-          <p>Grind {profile.recipe.grind ?? 'unspecified'}{profile.fadingGrind != null && ' Â· After peak ' + profile.fadingGrind}</p>
-          <p>Rest through day {profileWindow[0]} Â· Peak days {profileWindow[1]}â€“{profileWindow[2]}</p>
+        <section><h2>Recipe</h2><p>{profile.recipe.dose} g in · {profile.recipe.yield} g out{profile.recipe.seconds != null && ' · ' + profile.recipe.seconds + ' s'}</p>
+          <p>Grind {profile.recipe.grind ?? 'unspecified'}{profile.fadingGrind != null && ' · After peak ' + profile.fadingGrind}</p>
+          <p>Rest through day {profileWindow[0]} · Peak days {profileWindow[1]}–{profileWindow[2]}</p>
           {profile.notes && <p className="notes">{profile.notes}</p>}<ProductLink value={profile.url} />
+          {best && <p><strong>Best shot</strong> ? {best.dose} g in ? {best.yield} g out{best.grind != null && ' ? Grind ' + best.grind}{best.seconds != null && ' ? ' + best.seconds + ' s'}</p>}
           <div className="actions"><a href={'#/bean/' + profile.id + '/edit'}>Edit profile</a><a className="primary" href={'#/bean/' + profile.id + '/receive'}>Receive bag</a>
             <a href={'#/journal/' + profile.id}>View shots</a><button onClick={() => void commit(current => {
               if (current.collections.some(row => row.kind === 'Regular' && row.profile === profile.id)) return current
@@ -281,7 +283,7 @@ function App() {
       })()}
       {data && (screen === 'log' || screen === 'shot') && <>
         {screen === 'log' && open.length > 0 && <label className="bag-select">Physical bag<select value={target?.id} onChange={event => setChosenBag(event.target.value)}>
-          {open.map(row => <option key={row.id} value={row.id}>{bagLabel(row)} Â· {remaining(data, row)} g</option>)}</select></label>}
+          {open.map(row => <option key={row.id} value={row.id}>{bagLabel(row)} · {remaining(data, row)} g</option>)}</select></label>}
         {target && (screen === 'log' || existing) ? <Form key={target.id} title={targetProfile?.name ?? 'Shot details'} submit={existing ? 'Save changes' : 'Save shot'}
           onSave={async form => { await saveMeasurement(form, target) }}>
           <Measurements values={existing ?? (lastRecipe ? { ...lastRecipe, grind } : undefined)} />
@@ -371,10 +373,10 @@ function JournalView({ data, selected, limit, more, commit, bagLabel }: {
       const pinned = bean.best === shot.id
       return <article key={shot.id} className="shot">
         <div className="row"><h2>{bean.name}</h2>{pinned && <strong>Best shot</strong>}</div>
-        <p>{shot.date} Â· Saved {dateTime.format(instant(shot.at))}</p>
-        <p>{bagLabel(bag)}{bag.archived && ' Â· Archived bag'}{shot.phase && ' Â· Day ' + shot.age + ' Â· ' + shot.phase}</p>
-        <p><strong>{shot.dose} g â†’ {shot.yield} g</strong> Â· 1:{(shot.yield / shot.dose).toFixed(1)}
-          {shot.seconds != null && ' Â· ' + shot.seconds + ' s'}{shot.grind != null && ' Â· Grind ' + shot.grind}{shot.rating != null && ' Â· ' + shot.rating + '/5'}</p>
+        <p>{shot.date} · Saved {dateTime.format(instant(shot.at))}</p>
+        <p>{bagLabel(bag)}{bag.archived && ' · Archived bag'}{shot.phase && ' · Day ' + shot.age + ' · ' + shot.phase}</p>
+        <p><strong>{shot.dose} g → {shot.yield} g</strong> · 1:{(shot.yield / shot.dose).toFixed(1)}
+          {shot.seconds != null && ' · ' + shot.seconds + ' s'}{shot.grind != null && ' · Grind ' + shot.grind}{shot.rating != null && ' · ' + shot.rating + '/5'}</p>
         {shot.notes && <p className="notes">{shot.notes}</p>}
         <div className="actions"><a href={'#/shot/' + shot.id}>Edit shot</a><button onClick={() => void commit(current => ({
           ...current, profiles: current.profiles.map(row => row.id === bean.id ? { ...row, best: pinned ? null : shot.id } : row),
@@ -388,7 +390,7 @@ function JournalView({ data, selected, limit, more, commit, bagLabel }: {
 
 function ProductLink({ value }: { value: string }) {
   const url = purchaseLink(value).url
-  return url ? <p><a href={url} target="_blank" rel="noreferrer">Product page â†—</a></p> : null
+  return url ? <p><a href={url} target="_blank" rel="noreferrer">Product page ↗</a></p> : null
 }
 
 createRoot(document.getElementById('root')!).render(<Boundary><App /></Boundary>)

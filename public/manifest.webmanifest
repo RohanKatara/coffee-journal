@@ -1,6 +1,6 @@
 {
-  "name": "Puck Ledger",
-  "short_name": "Puck Ledger",
+  "name": "Coffee Journal",
+  "short_name": "Coffee Journal",
   "id": "./",
   "start_url": "./#/bags",
   "scope": "./",

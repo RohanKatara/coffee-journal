@@ -47,4 +47,4 @@ Serve `dist/` from an HTTPS static host. For a subdirectory, set `COFFEE_BASE` t
 
 ## Contribute
 
-Open an issue with your browser, device and reproduction steps, or submit a focused pull request. Use fictional data in examples, screenshots and tests. Add a regression test for accounting, backup or offline changes. The project is available under the [MIT License](LICENSE). The app icons are original and included under the same license.
+Open an issue with your browser, device and reproduction steps, or submit a focused pull request. Use fictional data in examples, screenshots and tests. Add a regression test for accounting, backup or offline changes. The project is available under the [MIT License](LICENSE). The app icons are original and included under the same license. The production build includes [third-party notices](public/third-party-notices.txt). Update those notices when changing bundled dependencies.

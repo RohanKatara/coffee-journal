@@ -53,6 +53,17 @@ self.addEventListener('install', event => {
     const cache = await caches.open(cacheName);
     await cache.addAll(assets.map(url => new Request(url, { cache: 'reload' })));
     await cache.put(shell, response);
+
+    // Older builds wait for a manual update. Upgrade a lone shelf automatically,
+    // but leave editing sessions and other open tabs in control of activation.
+    if (self.registration.active) {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const tabs = windows.filter(client => client.url.startsWith(self.registration.scope));
+      if (tabs.length === 1) {
+        const route = new URL(tabs[0].url).hash;
+        if (!route || route === '#/bags') await self.skipWaiting();
+      }
+    }
   })());
 });
 self.addEventListener('message', event => {

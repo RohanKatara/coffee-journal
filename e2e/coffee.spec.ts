@@ -157,3 +157,17 @@ test('offline launch and new service worker retain a shot', async ({ page, conte
   await page.getByRole('link', { name: 'Bags', exact: true }).click()
   await expect(page.getByText('232 g left')).toBeVisible()
 })
+
+test('opening the shared link refreshes a cached shelf without a manual update', async ({ page, request }) => {
+  test.skip(Boolean(process.env.COFFEE_LIVE_URL), 'Uses two local releases.')
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Add fictional example' }).click()
+  await expect(page.getByText('250 g left')).toBeVisible()
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+  const original = await page.locator('script[type=module]').getAttribute('src')
+  await request.post('http://localhost:4179/test-build?updated=yes')
+  await page.goto('./')
+  await expect(page.locator('main')).toHaveAttribute('data-build', 'updated', { timeout: 15000 })
+  await expect(page.locator('script[type=module]')).not.toHaveAttribute('src', original!)
+  await expect(page.getByText('250 g left')).toBeVisible()
+})

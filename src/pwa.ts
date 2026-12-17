@@ -19,7 +19,11 @@ export async function installWorker() {
   const workers = navigator.serviceWorker
   const alreadyControlled = Boolean(workers.controller)
   workers.addEventListener('controllerchange', () => {
-    if (alreadyControlled) reloadOnce()
+    if (!alreadyControlled) return
+    if (document.querySelector('form')) {
+      // An edit may have started while the new worker was installing.
+      addEventListener('hashchange', reloadOnce, { once: true })
+    } else reloadOnce()
   })
   try {
     const base = import.meta.env.BASE_URL
@@ -35,6 +39,7 @@ export async function installWorker() {
       registration.installing?.addEventListener('statechange', announce)
     })
     const check = () => { void registration.update().then(announce).catch(() => {}) }
+    if (alreadyControlled) check()
     addEventListener('focus', check)
     addEventListener('online', check)
   } catch {

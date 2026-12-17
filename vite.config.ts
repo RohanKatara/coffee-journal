@@ -46,7 +46,7 @@ self.addEventListener('install', event => {
     const response = await fetch(shell, { cache: 'reload' });
     const html = await response.clone().text();
     const assetPath = new URL('assets/', self.registration.scope).pathname;
-    const entries = assets.map(url => new URL(url).pathname).filter(path => path.startsWith(assetPath));
+    const entries = assets.map(url => new URL(url).pathname).filter(path => path.startsWith(assetPath) && /[.](js|css)$/.test(path));
     if (!response.ok || !entries.every(path => html.includes(path))) {
       throw new Error('The app shell does not match this release.');
     }

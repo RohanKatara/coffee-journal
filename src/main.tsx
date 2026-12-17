@@ -6,6 +6,7 @@ import { Form, Measurements, Notes, NumberField, Text, measurements, num, opt, s
 import { instant, today } from './dates'
 import { purchaseLink } from './purchase'
 import { applyUpdate, installWorker } from './pwa'
+import { Packet, Recipe, Shelf } from './Shelf'
 import './style.css'
 
 const store = journalStore(empty)
@@ -31,6 +32,11 @@ function App() {
   const [route, setRoute] = useState(readRoute)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
+  useEffect(() => {
+    if (!status) return
+    const timer = window.setTimeout(() => setStatus(''), 4000)
+    return () => window.clearTimeout(timer)
+  }, [status])
   const [limit, setLimit] = useState(30)
   const [archived, setArchived] = useState(false)
   const [preview, setPreview] = useState<Journal>()
@@ -50,6 +56,7 @@ function App() {
       setError('')
       setLimit(30)
       setRoute(readRoute())
+      window.scrollTo(0, 0)
     }
     refresh()
     if (typeof BroadcastChannel !== 'undefined') {
@@ -94,6 +101,7 @@ function App() {
   const existing = data?.shots.find(row => row.id === selected)
   const shotBag = data?.bags.find(row => row.id === existing?.bag)
   const [chosenBag, setChosenBag] = useState('')
+  const bagBean = data?.profiles.find(bean => bean.id === bag?.profile)
   const [update, setUpdate] = useState<ServiceWorker>()
   useEffect(() => {
     void installWorker()
@@ -133,14 +141,15 @@ function App() {
       const used = before ? before.received + before.adjustment - remaining(current, before) : 0
       const adjustment = counted == null ? before?.adjustment ?? 0 : Math.round((counted + used - received) * 100) / 100
       const updated = physicalBag.parse({
-        id, profile: bean.id, received, adjustment, date: str(form, 'date'),
+        id, profile: bean.id, received, adjustment, best: before?.best, notes: str(form, 'notes'), url: str(form, 'url'), date: str(form, 'date'),
         roasted: str(form, 'roasted') || null, archived: before?.archived, price: opt(form, 'price'),
       })
       return { ...current, bags: upsert(current.bags, updated) }
-    }, previous ? 'Bag saved.' : 'Bag received.', '/bean/' + bean.id)
+    }, previous ? 'Bag saved.' : 'Bag received.', previous ? '/detail/' + id : '/bean/' + bean.id)
   }
 
   function saveMeasurement(form: FormData, target: Bag) {
+    setChosenBag(target.id)
     const id = existing?.id ?? request.current
     return commit(current => {
       const currentBag = current.bags.find(row => row.id === target.id)
@@ -158,7 +167,7 @@ function App() {
 
   function bagLabel(row: Bag) {
     const name = data?.profiles.find(bean => bean.id === row.profile)?.name ?? 'Bean'
-    return name + ' · ' + (row.roasted ? 'roasted ' + row.roasted : 'received ' + row.date) + ' · ' + row.id.slice(-6)
+    return name + ' · ' + (row.roasted ? 'roasted ' + row.roasted : 'received ' + row.date) + ' · Bag ' + ((data?.bags.indexOf(row) ?? -1) + 1)
   }
 
   function download() {
@@ -172,13 +181,14 @@ function App() {
     setTimeout(() => URL.revokeObjectURL(url), 30000)
   }
 
-  const title = ({ bags: 'Coffee bags', bean: profile?.name ?? 'Bean profile', bag: 'Edit bag', log: 'Log a shot',
+  const title = ({ bags: 'Coffee bags', bean: profile?.name ?? 'Bean profile', detail: bagBean?.name ?? 'Bag details', bag: 'Edit bag', log: 'Log a shot',
     journal: 'Shot journal', shot: 'Edit shot', collections: 'Collections', backup: 'Backup & settings' } as Record<string, string>)[screen] ?? 'Page unavailable'
   const open = data?.bags.filter(row => !row.archived && row.date <= today() && remaining(data, row) > 0)
     .sort((a, b) => (a.roasted ?? a.date).localeCompare(b.roasted ?? b.date) || a.id.localeCompare(b.id)) ?? []
-  const target = screen === 'shot' ? shotBag : open.find(row => row.id === chosenBag) ?? open[0]
+  const active = open.find(row => row.id === chosenBag) ?? open[0]
+  const target = screen === 'shot' ? shotBag : screen === 'log' && selected ? open.find(row => row.id === selected) : active
   const targetProfile = data?.profiles.find(row => row.id === target?.profile)
-  const latest = data?.shots.filter(row => data.bags.find(b => b.id === row.bag)?.profile === targetProfile?.id)
+  const latest = data?.shots.filter(row => row.bag === target?.id)
     .sort((a, b) => instant(b.at).getTime() - instant(a.at).getTime())[0]
   const lastRecipe = latest ?? targetProfile?.recipe
   const grind = target && targetProfile && freshness(targetProfile, target).phase === 'Fading'
@@ -189,11 +199,11 @@ function App() {
     if (!data) return null
     const fresh = freshness(bean, row)
     return <article key={row.id}>
-      <div className="row"><strong>{bagLabel(row)}</strong><strong className="grams">{remaining(data, row)} g left</strong></div>
+      <div className="row"><a href={'#/detail/'+row.id}>{bagLabel(row)}</a><strong className="grams">{remaining(data, row)} g left</strong></div>
       <p>{row.archived ? 'Archived · ' : ''}{fresh.phase ? 'Day ' + fresh.age + ' · ' + fresh.phase : 'Roast date unknown'}
         {row.price != null && ' · ' + money(data, row.price) + ' · ' + money(data, row.price * bean.recipe.dose / row.received) + '/dose'}</p>
       <div className="actions">
-        {!row.archived && remaining(data, row) > 0 && <a href="#/log" onClick={() => setChosenBag(row.id)}>Log shot</a>}
+        {open.includes(row) && <a href={'#/log/'+row.id} onClick={() => setChosenBag(row.id)}>Log shot</a>}
         <a href={'#/bag/' + row.id}>Edit bag</a>
         <button onClick={() => void commit(current => ({ ...current, bags: current.bags.map(b =>
           b.id === row.id ? { ...b, archived: !row.archived } : b) }), row.archived ? 'Bag reopened.' : 'Bag archived.')}>
@@ -203,7 +213,7 @@ function App() {
           if (confirm('Delete this physical bag?')) void commit(current => {
             if (current.shots.some(shot => shot.bag === row.id)) throw new Error('Archive bags with shot history.')
             return { ...current, bags: current.bags.filter(b => b.id !== row.id) }
-          }, 'Bag deleted.')
+          }, 'Bag deleted.', screen === 'detail' ? '/bags' : undefined)
         }}>Delete bag</button>}
       </div>
     </article>
@@ -215,28 +225,49 @@ function App() {
         <a key={path} href={'#/' + path} aria-current={screen === path ? 'page' : undefined}>{label}</a>)}
     </nav></div></header>
     <main className="frame" data-build={import.meta.env.COFFEE_TEST || import.meta.env.COFFEE_RELEASE} key={route.join('/')}>
-      <h1 ref={heading} tabIndex={-1}>{title}</h1>
+      <h1 className={screen === 'bags' ? 'sr-only' : undefined} ref={heading} tabIndex={-1}>{title}</h1>
       {update && <div className="banner"><span>An app update is ready.</span><button onClick={() => applyUpdate(update)}>Apply update</button></div>}
       {error && <p role="alert" className="error">{error}</p>}
       {status && <p role="status">{status}</p>}
       {!data && !error && <p role="status">Opening journal…</p>}
       {data && screen === 'bags' && <>
-        <div className="actions"><a className="primary" href="#/bean/new/edit">Add bean</a>
+        <Shelf data={data} active={active} recipe={lastRecipe && {...lastRecipe, grind}} archived={archived} limit={limit}/>
+        {data.bags.length > limit && <button onClick={() => setLimit(limit+30)}>Show more bags</button>}
+        <div className="actions manage"><a className="primary" href="#/bean/new/edit">Add bean</a>
           <label className="inline"><input type="checkbox" checked={archived} onChange={event => setArchived(event.target.checked)} /> Show archived bags</label></div>
-        {!data.profiles.length && <section><h2>Start with your first bag</h2><p>Create a bean profile, then record the bag you received.</p>
+        {!data.profiles.length && <div>
           <button onClick={() => void commit(current => {
             if (current.profiles.length) throw new Error('The example is available for an empty journal.')
             const id = uuid()
             return { ...current, profiles: [coffee.parse({ id, name: 'Lantern Blend', brand: 'Fictional Roastery', roast: 'Medium', recipe: { dose: 18, yield: 36, grind: 12, seconds: 28 } })],
               bags: [physicalBag.parse({ id: uuid(), profile: id, received: 250, date: today(), roasted: today() })] }
-          }, 'Fictional example added.')}>Add fictional example</button></section>}
-        {data.profiles.filter(bean => archived || !data.bags.some(row => row.profile === bean.id) ||
-          data.bags.some(row => row.profile === bean.id && !row.archived)).slice(0, limit).map(bean => <section key={bean.id}>
-          <h2><a href={'#/bean/' + bean.id}>{bean.name}</a></h2>{bean.brand && <p>{bean.brand}</p>}
-          {data.bags.filter(row => row.profile === bean.id && (archived || !row.archived)).slice(0, 4).map(row => showBag(row, bean))}
-          <a href={'#/bean/' + bean.id + '/receive'}>Receive bag</a>
-        </section>)}
-        {data.profiles.length > limit && <button onClick={() => setLimit(limit + 30)}>Show more beans</button>}
+          }, 'Fictional example added.')}>Add fictional example</button></div>}
+        {data.profiles.length > 0 && <details><summary>Bean profiles & restocks</summary>
+          {data.profiles.slice(0,limit).map(bean => <div className="row profile-row" key={bean.id}>
+            <a href={'#/bean/'+bean.id}>{bean.name}</a><a href={'#/bean/'+bean.id+'/receive'}>Receive bag</a>
+          </div>)}
+          {data.profiles.length > limit && <button onClick={() => setLimit(limit+30)}>Show more beans</button>}
+        </details>}
+      </>}
+      {data && screen === 'detail' && bag && bagBean && <>
+        <a href="#/bags">← My shelf</a>
+        <section className="detail">
+          <Packet bean={bagBean} index={data.bags.indexOf(bag)}/>
+          <h2>Bag {data.bags.indexOf(bag)+1}</h2>
+          <p>{bagBean.brand} {bagBean.roast}</p>
+          <p>Received {bag.date} · {bag.received} g</p>
+          {bag.notes && <p className="notes">{bag.notes}</p>}
+          <ProductLink value={bag.url || bagBean.url}/>
+          {showBag(bag,bagBean)}
+        </section>
+        <section><h2>Bean recipe</h2><Recipe recipe={bagBean.recipe}/>
+          {bagBean.notes && <p className="notes">{bagBean.notes}</p>}
+          <div className="actions"><a href={'#/bean/'+bagBean.id}>Bean profile</a>
+            <a href={'#/bean/'+bagBean.id+'/edit'}>Edit profile</a>
+            <a href={'#/bean/'+bagBean.id+'/receive'}>Receive bag</a></div>
+        </section>
+        <h2>Shots from this bag</h2>
+        <JournalView data={data} physical={bag.id} limit={limit} more={() => setLimit(limit+30)} commit={commit} bagLabel={bagLabel}/>
       </>}
       {data && screen === 'bean' && action === 'edit' && <Form title={profile ? 'Edit profile and recipe' : 'New bean profile'} submit="Save profile" onSave={async form => { await saveProfile(form) }}>
         <div className="fields"><Text label="Bean name" name="name" value={profile?.name} required /><Text label="Roaster" name="brand" value={profile?.brand} />
@@ -255,7 +286,7 @@ function App() {
           <p>Grind {profile.recipe.grind ?? 'unspecified'}{profile.fadingGrind != null && ' · After peak ' + profile.fadingGrind}</p>
           <p>Rest through day {profileWindow[0]} · Peak days {profileWindow[1]}–{profileWindow[2]}</p>
           {profile.notes && <p className="notes">{profile.notes}</p>}<ProductLink value={profile.url} />
-          {best && <p><strong>Best shot</strong> ? {best.dose} g in ? {best.yield} g out{best.grind != null && ' ? Grind ' + best.grind}{best.seconds != null && ' ? ' + best.seconds + ' s'}</p>}
+          {best && <p><strong>Best shot</strong> · {best.dose} g in · {best.yield} g out{best.grind != null && ' · Grind ' + best.grind}{best.seconds != null && ' · ' + best.seconds + ' s'}</p>}
           <div className="actions"><a href={'#/bean/' + profile.id + '/edit'}>Edit profile</a><a className="primary" href={'#/bean/' + profile.id + '/receive'}>Receive bag</a>
             <a href={'#/journal/' + profile.id}>View shots</a><button onClick={() => void commit(current => {
               if (current.collections.some(row => row.kind === 'Regular' && row.profile === profile.id)) return current
@@ -280,14 +311,17 @@ function App() {
             <NumberField label={'Price (' + data.currency + ')'} name="price" value={previous?.price} min={0} max={100000} />
             {previous && <NumberField label="Counted grams left (optional)" name="counted" min={0} max={100000} />}
           </div>
+          <Text label="Bag purchase link" name="url" type="url" value={previous?.url} max={2048}/>
+          <Notes value={previous?.notes}/>
         </Form>
       })()}
       {data && (screen === 'log' || screen === 'shot') && <>
-        {screen === 'log' && open.length > 0 && <label className="bag-select">Physical bag<select value={target?.id} onChange={event => setChosenBag(event.target.value)}>
+        {screen === 'log' && open.length > 0 && <label className="bag-select">Physical bag<select value={target?.id ?? ''} onChange={event => { setChosenBag(event.target.value); go('/log/'+event.target.value) }}>
+          {!target && <option value="" disabled>Select an available bag</option>}
           {open.map(row => <option key={row.id} value={row.id}>{bagLabel(row)} · {remaining(data, row)} g</option>)}</select></label>}
         {target && (screen === 'log' || existing) ? <Form key={target.id} title={targetProfile?.name ?? 'Shot details'} submit={existing ? 'Save changes' : 'Save shot'}
           onSave={async form => { await saveMeasurement(form, target) }}>
-          <Measurements values={existing ?? (lastRecipe ? { ...lastRecipe, grind } : undefined)} />
+          <Measurements dial values={existing ?? (lastRecipe ? { ...lastRecipe, grind } : undefined)} />
           <div className="fields"><Text label="Shot date" name="date" type="date" value={existing?.date ?? today()} required />
             <NumberField label="Rating" name="rating" value={existing?.rating} min={1} max={5} step={1} /></div><Notes value={existing?.notes} />
         </Form> : <p>{screen === 'shot' ? 'This shot is unavailable.' : 'Receive a bag with stock before logging a shot.'}</p>}
@@ -351,36 +385,48 @@ function App() {
           void commit(current => ({ ...current, currency }), 'Currency saved.')
         }}>{['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'JPY'].map(value => <option key={value}>{value}</option>)}</select></label>
       </section>}
-      {data && (screen === 'bean' && !profile && !(selected === 'new' && action === 'edit') || screen === 'bag' && !bag) && <p>This record is unavailable.</p>}
+      {data && (screen === 'bean' && !profile && !(selected === 'new' && action === 'edit') || (screen === 'bag' || screen === 'detail') && !bag) && <p>This record is unavailable.</p>}
     </main>
   </>
 }
 
-function JournalView({ data, selected, limit, more, commit, bagLabel }: {
-  data: Journal; selected?: string; limit: number; more: () => void
+function JournalView({ data, physical, selected, limit, more, commit, bagLabel }: {
+  data: Journal; physical?: string; selected?: string; limit: number; more: () => void
   commit: (change: Change, message: string) => Promise<boolean>; bagLabel: (row: Bag) => string
 }) {
   const bags = new Map(data.bags.map(bag => [bag.id, bag]))
   const profiles = new Map(data.profiles.map(profile => [profile.id, profile]))
-  const shots = data.shots.filter(shot => !selected || bags.get(shot.bag)?.profile === selected)
+  const shots = data.shots.filter(shot => physical ? shot.bag === physical : !selected || bags.get(shot.bag)?.profile === selected)
   shots.sort((a, b) => b.date.localeCompare(a.date) || instant(b.at).getTime() - instant(a.at).getTime())
   return <>
-    <label className="bag-select">Filter by bean<select value={selected ?? ''} onChange={event => go('/journal/' + event.target.value)}>
-      <option value="">All beans</option>{data.profiles.map(bean => <option key={bean.id} value={bean.id}>{bean.name}</option>)}</select></label>
+    {!physical && <label className="bag-select">Filter by bean<select value={selected ?? ''} onChange={event => go('/journal/' + event.target.value)}>
+      <option value="">All beans</option>{data.profiles.map(bean => <option key={bean.id} value={bean.id}>{bean.name}</option>)}</select></label>}
     {!shots.length && <p>No shots logged for this view.</p>}
     {shots.slice(0, limit).map(shot => {
       const bag = bags.get(shot.bag)!
       const bean = profiles.get(bag.profile)!
-      const pinned = bean.best === shot.id
-      return <article key={shot.id} className="shot">
+      const pinned = bag.best === shot.id || bean.best === shot.id
+      return <article key={shot.id} className={pinned ? 'shot pinned' : 'shot'}>
         <div className="row"><h2>{bean.name}</h2>{pinned && <strong>Best shot</strong>}</div>
         <p>{shot.date} · Saved {dateTime.format(instant(shot.at))}</p>
-        <p>{bagLabel(bag)}{bag.archived && ' · Archived bag'}{shot.phase && ' · Day ' + shot.age + ' · ' + shot.phase}</p>
+        <p><a href={'#/detail/'+bag.id}>{bagLabel(bag)}</a>{bag.archived && ' · Archived bag'}{shot.phase && ' · Day ' + shot.age + ' · ' + shot.phase}</p>
         <p><strong>{shot.dose} g → {shot.yield} g</strong> · 1:{(shot.yield / shot.dose).toFixed(1)}
           {shot.seconds != null && ' · ' + shot.seconds + ' s'}{shot.grind != null && ' · Grind ' + shot.grind}{shot.rating != null && ' · ' + shot.rating + '/5'}</p>
         {shot.notes && <p className="notes">{shot.notes}</p>}
         <div className="actions"><a href={'#/shot/' + shot.id}>Edit shot</a><button onClick={() => void commit(current => ({
-          ...current, profiles: current.profiles.map(row => row.id === bean.id ? { ...row, best: pinned ? null : shot.id } : row),
+          ...current,
+          bags: current.bags.map(row => {
+            if (row.id === bag.id) return { ...row, best: pinned ? null : shot.id }
+            // Retain a legacy profile pin when a different bag gets its first pin.
+            if (row.profile === bean.id && !row.best && bean.best && current.shots.some(s => s.id === bean.best && s.bag === row.id)) {
+              return { ...row, best: bean.best }
+            }
+            return row
+          }),
+          profiles: current.profiles.map(row => {
+            if (row.id !== bean.id || (pinned && row.best !== shot.id)) return row
+            return { ...row, best: pinned ? null : shot.id }
+          }),
         }), pinned ? 'Best shot cleared.' : 'Best shot pinned.')}>{pinned ? 'Unpin best shot' : 'Pin best shot'}</button>
           <button onClick={() => { if (confirm('Delete this shot and return its dose to the bag?')) void commit(current => deleteShot(current, shot.id), 'Shot deleted.') }}>Delete shot</button></div>
       </article>

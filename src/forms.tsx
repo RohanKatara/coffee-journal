@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 
 export const str = (form: FormData, key: string) => String(form.get(key) ?? '').trim()
@@ -30,11 +31,30 @@ export function Notes({ value }: { value?: string }) {
   return <label>Notes<textarea name="notes" defaultValue={value} maxLength={4000} rows={3} /></label>
 }
 
-export function Measurements({ values }: { values?: { dose: number; yield: number; grind?: number | null; seconds?: number | null } }) {
-  return <div className="fields">
+function GrindDial({ initial }: { initial?: number | null }) {
+  const [value, setValue] = useState(String(initial ?? ''))
+  function turn(delta: number) {
+    const next = Math.round((Number(value) + delta) * 100) / 100
+    setValue(String(Math.min(1000, Math.max(0.01, next))))
+  }
+  return <div className="dial">
+    <span style={{ transform: 'rotate(' + Number(value)*36 + 'deg)' }} />
+    <div className="face">
+      <label>Grind setting<input name="grind" type="number" min="0.01" max="1000" step="0.01"
+        inputMode="decimal" placeholder="—" value={value} onChange={event => setValue(event.target.value)}/></label>
+      <div className="actions">
+        <button type="button" aria-label="Decrease grind" onClick={() => turn(-0.1)}>−</button>
+        <button type="button" aria-label="Increase grind" onClick={() => turn(0.1)}>+</button>
+      </div>
+    </div>
+  </div>
+}
+
+export function Measurements({ values, dial }: { dial?: boolean; values?: { dose: number; yield: number; grind?: number | null; seconds?: number | null } }) {
+  return <div className={dial ? "fields readings" : "fields"}>
     <NumberField label="Dose (g)" name="dose" value={values?.dose ?? 18} required />
     <NumberField label="Yield (g)" name="yield" value={values?.yield ?? 36} required />
-    <NumberField label="Grind setting" name="grind" value={values?.grind} />
+    {dial ? <GrindDial initial={values?.grind}/> : <NumberField label="Grind setting" name="grind" value={values?.grind} />}
     <NumberField label="Shot time (s)" name="seconds" value={values?.seconds} />
   </div>
 }

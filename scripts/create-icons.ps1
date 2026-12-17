@@ -4,8 +4,8 @@ foreach ($size in @(192, 512)) {
   $canvas = [Drawing.Graphics]::FromImage($bitmap)
   $canvas.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
   $canvas.ScaleTransform($size / 100.0, $size / 100.0)
-  $canvas.Clear([Drawing.ColorTranslator]::FromHtml('#241d18'))
-  $peach = [Drawing.ColorTranslator]::FromHtml('#ffc183')
+  $canvas.Clear([Drawing.ColorTranslator]::FromHtml('#fcf8ec'))
+  $peach = [Drawing.ColorTranslator]::FromHtml('#345745')
   $brush = [Drawing.SolidBrush]::new($peach)
   $pen = [Drawing.Pen]::new($peach, 5)
   $canvas.DrawEllipse($pen, 52, 38, 19, 15)

@@ -4,7 +4,7 @@ import { extname } from 'node:path'
 
 let updated = false
 const prefix = '/coffee-journal/'
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
+const types = { '.woff': 'font/woff', '.woff2': 'font/woff2', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
 
 createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname

@@ -22,7 +22,7 @@ export const coffee = z.object({
   window: window.nullish(), notes: note, url, rating, best: id.nullish(),
 })
 export const physicalBag = z.object({
-  id, profile: id, received: amount, adjustment: z.number().min(-100000).max(100000).multipleOf(0.01).default(0),
+  id, profile: id, best: id.nullish(), notes: note.optional(), url: url.optional(), received: amount, adjustment: z.number().min(-100000).max(100000).multipleOf(0.01).default(0),
   date: day, roasted: day.nullish(), archived: z.boolean().default(false), price: z.number().min(0).max(100000).nullish(),
 })
 export const journalShot = recipe.extend({
@@ -53,6 +53,7 @@ export const journal = z.object({
     spent.set(shot.bag, (spent.get(shot.bag) ?? 0) + hundredths(shot.dose))
   }
   for (const bag of data.bags) {
+    if (bag.best && shots.get(bag.best)?.bag !== bag.id) fail('Invalid bag best shot')
     if (!profiles.has(bag.profile)) fail('Missing bean profile')
     if (hundredths(bag.received) + hundredths(bag.adjustment) < (spent.get(bag.id) ?? 0)) fail('A bag would have negative stock')
   }
@@ -106,6 +107,7 @@ export function deleteShot(data: Journal, id: string): Journal {
   return {
     ...data, shots: data.shots.filter(shot => shot.id !== id),
     retiredShots: [...data.retiredShots, id],
+    bags: data.bags.map(bag => bag.best === id ? { ...bag, best: null } : bag),
     profiles: data.profiles.map(profile => profile.best === id ? { ...profile, best: null } : profile),
   }
 }

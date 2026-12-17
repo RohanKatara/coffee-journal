@@ -1,6 +1,6 @@
 # Coffee Journal
 
-Track coffee bags and espresso shots from your phone or PC. Save a bean's recipe, receive physical bags separately, and pin your best shot for each bean.
+Track coffee bags and espresso shots from your phone or PC. Save a bean's recipe, receive physical bags separately, and pin a best shot for each physical bag.
 
 [Open Coffee Journal](https://rohankatara.github.io/coffee-journal/)
 
@@ -12,7 +12,7 @@ Track coffee bags and espresso shots from your phone or PC. Save a bean's recipe
 
 1. Add a bean profile and receive a bag, or choose **Add fictional example**.
 2. Choose **Log shot**, select the bag, and save the dose, yield, grind and time. The bag's stock reflects the dose. Edits and deletions reconcile it automatically.
-3. Open **Journal** to pin a best shot. Archive finished bags to keep their shot history. Receive each restock as a new physical bag.
+3. Tap an illustrated bag on **My shelf** to see its dates, stock, recipe and shots. Use **Edit bag** to record its notes and purchase link. Pin a best shot from its history or **Journal**. Archive finished bags to keep their shot history. Receive each restock as a new physical bag.
 
 ## Install and update
 

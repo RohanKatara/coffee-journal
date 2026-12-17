@@ -112,3 +112,17 @@ summary { cursor: pointer; font-weight: 600; }
   form > button { width: 100%; }
   .inline { font-size: .86rem; }
 }
+.install-entry { display: flex; align-items: center; gap: .35rem; margin-block: .65rem; }
+.prompt-dismiss { min-width: 44px; min-height: 44px; }
+.install-sheet { box-sizing: border-box; width: min(32rem, calc(100% - 1.5rem)); max-height: 86dvh; overflow: auto; border: 1px solid #d9cabb; border-radius: 1rem; padding: 1rem; background: #fff9ee; color: inherit; }
+.install-sheet::backdrop { background: #22271f80; }
+.install-sheet h2 { margin: 0; }
+.install-sheet .row { position: sticky; top: -1rem; z-index: 1; gap: .5rem; margin: -1rem -1rem .8rem; padding: 1rem 1rem .65rem; background: #fff9ee; }
+.install-sheet select, .handoff input { width: 100%; }
+.handoff input { margin-bottom: .5rem; }
+.handoff { padding: .65rem; margin-block: .65rem; border-radius: .6rem; background: #f8e3d5; }
+.install-steps { padding: 0; list-style: none; display: grid; gap: .5rem; }
+.install-steps li { display: flex; align-items: center; gap: .65rem; }
+.install-steps span { flex: 0 0 2.4rem; text-align: center; padding-block: .35rem; background: #e6ecdf; border-radius: .5rem; font-size: 1.25rem; }
+.shelf-prompt { margin-block: .7rem; padding: .65rem .8rem; border-radius: .6rem; background: #eef0e5; }
+.shelf-prompt p { margin-block: .3rem; }

@@ -6,6 +6,8 @@ import { Form, Measurements, Notes, NumberField, Text, measurements, num, opt, s
 import { instant, today } from './dates'
 import { purchaseLink } from './purchase'
 import { applyUpdate, installWorker } from './pwa'
+import { Install } from './InstallSheet'
+import { backupDue, readPreferences, writePreferences } from './install'
 import { Packet, Recipe, Shelf } from './Shelf'
 import './style.css'
 
@@ -28,6 +30,12 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 function App() {
+  const [prefs, setPrefs] = useState(readPreferences)
+  const [installOpen, setInstallOpen] = useState(false)
+  function remember(change: Parameters<typeof writePreferences>[0]) {
+    writePreferences(change)
+    setPrefs(current => ({ ...current, ...change }))
+  }
   const [data, setData] = useState<Journal>()
   const [route, setRoute] = useState(readRoute)
   const [error, setError] = useState('')
@@ -56,6 +64,7 @@ function App() {
       setError('')
       setLimit(30)
       setRoute(readRoute())
+      setInstallOpen(false)
       window.scrollTo(0, 0)
     }
     refresh()
@@ -72,6 +81,12 @@ function App() {
       removeEventListener('hashchange', navigate)
     }
   }, [])
+
+  useEffect(() => {
+    if (!data?.shots.length || prefs.started != null) return
+    const started = data.shots.reduce((first, shot) => Math.min(first, instant(shot.at).getTime()), Date.now())
+    remember({ started })
+  }, [data, prefs.started])
 
   async function commit(change: Change, message: string, destination?: string) {
     if (busy.current) return false
@@ -178,6 +193,7 @@ function App() {
     link.href = url
     link.download = 'coffee-journal-' + today() + '.json'
     link.click()
+    remember({ snoozed: Date.now() })
     setTimeout(() => URL.revokeObjectURL(url), 30000)
   }
 
@@ -231,10 +247,21 @@ function App() {
       {status && <p role="status">{status}</p>}
       {!data && !error && <p role="status">Opening journal…</p>}
       {data && screen === 'bags' && <>
+        <Install settings={false} dismissed={!!prefs.hideInstall} dismiss={() => remember({ hideInstall: true })} onOpen={setInstallOpen} />
         <Shelf data={data} active={active} recipe={lastRecipe && {...lastRecipe, grind}} archived={archived} limit={limit}/>
         {data.bags.length > limit && <button onClick={() => setLimit(limit+30)}>Show more bags</button>}
         <div className="actions manage"><a className="primary" href="#/bean/new/edit">Add bean</a>
           <label className="inline"><input type="checkbox" checked={archived} onChange={event => setArchived(event.target.checked)} /> Show archived bags</label></div>
+        {!installOpen && !data.profiles.length && !prefs.hideGuide && <aside className="shelf-prompt" aria-label="First shot guide">
+          <p><strong>Your first shot</strong></p>
+          <p>Choose Add bean, then Receive bag. Open the bag and choose Log shot. In Journal, pin your favorite with Pin best shot.</p>
+          <p>This browser keeps your journal on this device. <a href="#/backup">Export a backup</a> before switching browsers or devices.</p>
+          <button onClick={() => remember({ hideGuide: true })}>Skip guide</button>
+        </aside>}
+        {!installOpen && backupDue(prefs, data.shots.length) && <aside className="shelf-prompt" aria-label="Backup reminder">
+          <p>Keep a copy of your saved shots. <a href="#/backup">Go to Backup</a></p>
+          <button onClick={() => remember({ snoozed: Date.now() })}>Remind me in 30 days</button>
+        </aside>}
         {!data.profiles.length && <div>
           <button onClick={() => void commit(current => {
             if (current.profiles.length) throw new Error('The example is available for an empty journal.')
@@ -364,6 +391,7 @@ function App() {
         </section>)}
       </>}
       {data && screen === 'backup' && <section>
+        <Install settings dismissed={false} dismiss={() => {}} onOpen={setInstallOpen} />
         <h2>Transfer or back up your journal</h2><p>This browser stores your data on this device. Download a backup before clearing browser data, or to move your journal to another device.</p>
         <div className="actions"><button className="primary" onClick={download}>Download backup</button></div>
         <label>Choose backup to restore<input type="file" accept=".json,application/json" onChange={async event => {
